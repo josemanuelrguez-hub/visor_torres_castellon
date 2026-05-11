@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="X-UA-Compatible" content="IE=edge">
+        <meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1,width=device-width">
+        <meta name="mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-capable" content="yes">
+        <link rel="stylesheet" href="css/leaflet.css">
+        <link rel="stylesheet" href="css/L.Control.Layers.Tree.css">
+        <link rel="stylesheet" href="css/L.Control.Locate.min.css">
+        <link rel="stylesheet" href="css/qgis2web.css">
+        <link rel="stylesheet" href="css/fontawesome-all.min.css">
+        <link rel="stylesheet" href="css/leaflet.photon.css">
+        <link rel="stylesheet" href="css/leaflet-measure.css">
+        <style>
+        /* Ajustado para que ocupe toda la pantalla y no solo un rincón */
+        html, body, #map {
+            width: 100%;
+            height: 100%;
+            padding: 0;
+            margin: 0;
+        }
+        </style>
+        <title>Visor Torres de Castellón</title>
+    </head>
+    <body>
+        <div id="map"></div>
+        <script src="js/qgis2web_expressions.js"></script>
+        <script src="js/leaflet.js"></script>
+        <script src="js/L.Control.Layers.Tree.min.js"></script>
+        <script src="js/L.Control.Locate.min.js"></script>
+        <script src="js/leaflet.rotatedMarker.js"></script>
+        <script src="js/leaflet.pattern.js"></script>
+        <script src="js/leaflet-hash.js"></script>
+        <script src="js/Autolinker.min.js"></script>
+        <script src="js/rbush.min.js"></script>
+        <script src="js/labelgun.min.js"></script>
+        <script src="js/labels.js"></script>
+        <script src="js/leaflet.photon.js"></script>
+        <script src="js/leaflet-measure.js"></script>
+        <script src="js/proj4.js"></script>
+        <script src="js/proj4leaflet.js"></script>
+        <script src="data/castellon_municipiosrecintos_municipales_inspire_peninbal_etrs89_1.js"></script>
+        <script src="data/castellon_provinciarecintos_provinciales_inspire_peninbal_etrs89_2.js"></script>
+        <script src="data/torres2torres_vigia_3.js"></script>
+        <script>
+        // 1. ELIMINADO EL BLOQUE CRS COMPLEJO QUE CAUSABA EL ERROR 400
+        var map = L.map('map', {
+            zoomControl:false, 
+            maxZoom:28, 
+            minZoom:1
+        }).setView([40.0, -0.05], 9); // Centrado automático en Castellón
+
+        var hash = new L.Hash(map);
+        map.attributionControl.setPrefix('<a href="https://github.com/qgis2web/qgis2web" target="_blank">qgis2web</a> &middot; <a href="https://leafletjs.com" title="A JS library for interactive maps">Leaflet</a> &middot; <a href="https://qgis.org">QGIS</a>');
+        var autolinker = new Autolinker({truncate: {length: 30, location: 'smart'}});
+        
+        function removeEmptyRowsFromPopupContent(content, feature) {
+         var tempDiv = document.createElement('div');
+         tempDiv.innerHTML = content;
+         var rows = tempDiv.querySelectorAll('tr');
+         for (var i = 0; i < rows.length; i++) {
+             var td = rows[i].querySelector('td.visible-with-data');
+             var key = td ? td.id : '';
+             if (td && td.classList.contains('visible-with-data') && feature.properties[key] == null) {
+                 rows[i].parentNode.removeChild(rows[i]);
+             }
+         }
+         return tempDiv.innerHTML;
+        }
+
+        function addClassToPopupIfMedia(content, popup) {
+            var tempDiv = document.createElement('div');
+            tempDiv.innerHTML = content;
+            var imgTd = tempDiv.querySelector('td img');
+            if (imgTd) {
+                var src = imgTd.getAttribute('src');
+                if (/\.(jpg|jpeg|png|gif|bmp|webp|avif)$/i.test(src)) {
+                    popup._contentNode.classList.add('media');
+                    setTimeout(function() { popup.update(); }, 10);
+                }
+            }
+        }
+
+        var zoomControl = L.control.zoom({ position: 'topleft' }).addTo(map);
+        L.control.locate({locateOptions: {maxZoom: 19}}).addTo(map);
+        var measureControl = new L.Control.Measure({
+            position: 'topleft',
+            primaryLengthUnit: 'meters',
+            secondaryLengthUnit: 'kilometers'
+        });
+        measureControl.addTo(map);
+
+        // 2. CARGA FORZADA DE OPENSTREETMAP
+        map.createPane('pane_OpenStreetMap_0');
+        map.getPane('pane_OpenStreetMap_0').style.zIndex = 0; // Al fondo
+        var layer_OpenStreetMap_0 = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            pane: 'pane_OpenStreetMap_0',
+            opacity: 1.0,
+            attribution: '',
+            minZoom: 1,
+            maxZoom: 28,
+            minNativeZoom: 0,
+            maxNativeZoom: 19
+        });
+        layer_OpenStreetMap_0.addTo(map);
+
+        // --- CAPAS DE TUS DATOS (MANTENIENDO TUS ESTILOS ORIGINALES) ---
+
+        function pop_castellon_municipiosrecintos_municipales_inspire_peninbal_etrs89_1(feature, layer) {
+            var popupContent = '<table><tr><td colspan="2">' + (feature.properties['NAMEUNIT'] !== null ? autolinker.link(String(feature.properties['NAMEUNIT'])) : '') + '</td></tr></table>';
+            layer.bindPopup(popupContent, { maxHeight: 400 });
+        }
+
+        function style_castellon_municipiosrecintos_municipales_inspire_peninbal_etrs89_1_0() {
+            return {
+                pane: 'pane_castellon_municipiosrecintos_municipales_inspire_peninbal_etrs89_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 0.2, // Reducida para que veas el mapa base
+                fillColor: 'rgba(166,206,227,1.0)',
+                interactive: true,
+            }
+        }
+        map.createPane('pane_castellon_municipiosrecintos_municipales_inspire_peninbal_etrs89_1');
+        map.getPane('pane_castellon_municipiosrecintos_municipales_inspire_peninbal_etrs89_1').style.zIndex = 401;
+        var layer_castellon_municipiosrecintos_municipales_inspire_peninbal_etrs89_1 = new L.geoJson(json_castellon_municipiosrecintos_municipales_inspire_peninbal_etrs89_1, {
+            pane: 'pane_castellon_municipiosrecintos_municipales_inspire_peninbal_etrs89_1',
+            onEachFeature: pop_castellon_municipiosrecintos_municipales_inspire_peninbal_etrs89_1,
+            style: style_castellon_municipiosrecintos_municipales_inspire_peninbal_etrs89_1_0,
+        });
+        map.addLayer(layer_castellon_municipiosrecintos_municipales_inspire_peninbal_etrs89_1);
+
+        // Capa Provincia
+        function style_castellon_provinciarecintos_provinciales_inspire_peninbal_etrs89_2_0() {
+            return {
+                pane: 'pane_castellon_provinciarecintos_provinciales_inspire_peninbal_etrs89_2',
+                opacity: 1,
+                color: 'rgba(228,26,28,1.0)',
+                dashArray: '16.0,8.0,4.0,8.0',
+                weight: 4.0,
+                fillOpacity: 0,
+                interactive: false,
+            }
+        }
+        map.createPane('pane_castellon_provinciarecintos_provinciales_inspire_peninbal_etrs89_2');
+        map.getPane('pane_castellon_provinciarecintos_provinciales_inspire_peninbal_etrs89_2').style.zIndex = 402;
+        var layer_castellon_provinciarecintos_provinciales_inspire_peninbal_etrs89_2 = new L.geoJson(json_castellon_provinciarecintos_provinciales_inspire_peninbal_etrs89_2, {
+            pane: 'pane_castellon_provinciarecintos_provinciales_inspire_peninbal_etrs89_2',
+            style: style_castellon_provinciarecintos_provinciales_inspire_peninbal_etrs89_2_0,
+        });
+        map.addLayer(layer_castellon_provinciarecintos_provinciales_inspire_peninbal_etrs89_2);
+
+        // Capa Torres (Con tu icono SVG original)
+        function pop_torres2torres_vigia_3(feature, layer) {
+            var popupContent = '<table><tr><td colspan="2"><strong>' + (feature.properties['nombre'] || 'Torre') + '</strong><br>' + (feature.properties['municipio'] || '') + '</td></tr></table>';
+            layer.bindPopup(popupContent, { maxHeight: 400 });
+        }
+        function style_torres2torres_vigia_3_0() {
+            return {
+                pane: 'pane_torres2torres_vigia_3',
+                icon: L.icon({
+                    iconUrl: 'markers/torres2torres_vigia_3.svg',
+                    iconSize: [30.4, 30.4]
+                }),
+                interactive: true,
+            }
+        }
+        map.createPane('pane_torres2torres_vigia_3');
+        map.getPane('pane_torres2torres_vigia_3').style.zIndex = 403;
+        var layer_torres2torres_vigia_3 = new L.geoJson(json_torres2torres_vigia_3, {
+            pane: 'pane_torres2torres_vigia_3',
+            onEachFeature: pop_torres2torres_vigia_3,
+            pointToLayer: function (feature, latlng) {
+                return L.marker(latlng, style_torres2torres_vigia_3_0());
+            },
+        });
+        map.addLayer(layer_torres2torres_vigia_3);
+
+        // Árbol de capas corregido
+        var overlaysTree = [
+            {label: 'Torres Vigía', layer: layer_torres2torres_vigia_3},
+            {label: 'Provincia', layer: layer_castellon_provinciarecintos_provinciales_inspire_peninbal_etrs89_2},
+            {label: 'Municipios', layer: layer_castellon_municipiosrecintos_municipales_inspire_peninbal_etrs89_1},
+            {label: "OpenStreetMap", layer: layer_OpenStreetMap_0},
+        ]
+        var lay = L.control.layers.tree(null, overlaysTree,{collapsed: true});
+        lay.addTo(map);
+
+        // Ajustar vista a las capas
+        var bounds_group = new L.featureGroup([layer_castellon_municipiosrecintos_municipales_inspire_peninbal_etrs89_1]);
+        map.fitBounds(bounds_group.getBounds());
+        </script>
+    </body>
+</html>
